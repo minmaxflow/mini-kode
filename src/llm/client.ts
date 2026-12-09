@@ -16,8 +16,7 @@ export interface LlmClient {
   model: string;
 }
 
-// Re-export OpenAI's CompletionUsage type for consistency
-export type TokenUsage = CompletionUsage;
+export type TokenUsage = CompletionUsage & { contextWindow?: number };
 
 export type ParsedToolCall = {
   id: string;
@@ -88,11 +87,19 @@ export async function* streamChatCompletion(
   },
 ): AsyncGenerator<StreamingResponse, void, unknown> {
   const { signal, tools } = options ?? {};
+  const hasMillionTokenWindow =
+    ["MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M3"].includes(client.model) &&
+    /^https:\/\/api\.(?:minimax\.(?:io|cn)|minimaxi\.com)\/v1\/?$/.test(
+      client.sdk.baseURL,
+    );
 
   const requestParams: ChatCompletionCreateParams = {
     model: client.model,
     messages,
     stream: true,
+    ...(hasMillionTokenWindow
+      ? { stream_options: { include_usage: true } }
+      : {}),
   };
 
   if (tools && tools.length > 0) {
@@ -127,6 +134,7 @@ export async function* streamChatCompletion(
         prompt_tokens: chunk.usage.prompt_tokens || 0,
         completion_tokens: chunk.usage.completion_tokens || 0,
         total_tokens: chunk.usage.total_tokens || 0,
+        ...(hasMillionTokenWindow ? { contextWindow: 1_000_000 } : {}),
       };
     }
 

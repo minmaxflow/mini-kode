@@ -109,11 +109,11 @@ import { buildSummaryPrompt } from "../utils/summary";
 // User can abort at any time via AbortController
 // Complex tasks may require many iterations
 
-// Token tracking and compression constants
-const COMPRESSION_THRESHOLD = 115000; // 90% of 128K
-
 function shouldTriggerCompression(tokenUsage: TokenUsage): boolean {
-  return tokenUsage.total_tokens > COMPRESSION_THRESHOLD;
+  const threshold = tokenUsage.contextWindow
+    ? tokenUsage.contextWindow * 0.9
+    : 115_000;
+  return tokenUsage.total_tokens > threshold;
 }
 
 async function triggerAutomaticCompression(

@@ -49,12 +49,6 @@ function MCPStatus({ mcp }: MCPStatusProps) {
   );
 }
 
-// Token usage color thresholds (percentage of 128K context window)
-const TOKEN_COLOR_THRESHOLDS = {
-  WARNING: 102000, // 80% of 128K
-  ERROR: 115000, // 90% of 128K
-} as const;
-
 export interface HelpBarProps {
   message?: string; // current message to show
   approvalMode?: ApprovalMode; // current approval mode
@@ -62,6 +56,7 @@ export interface HelpBarProps {
   mcp?: MCPServerState[]; // MCP servers state
   tokenUsage?: {
     total_tokens: number;
+    contextWindow?: number;
   };
 }
 
@@ -96,14 +91,17 @@ export function HelpBar({
     return `${Math.round(tokens / 1000)}K`;
   };
 
+  const contextWindow = tokenUsage?.contextWindow ?? 128_000;
   const getTokenColor = (tokens: number): string | undefined => {
-    if (tokens < TOKEN_COLOR_THRESHOLDS.WARNING) return undefined; // < 80% - green
-    if (tokens < TOKEN_COLOR_THRESHOLDS.ERROR) return getCurrentTheme().warning; // 80-90% - yellow
+    if (tokens < contextWindow * 0.8) return undefined; // < 80% - green
+    if (tokens < contextWindow * 0.9) return getCurrentTheme().warning; // 80-90% - yellow
     return getCurrentTheme().error; // > 90% - red
   };
 
+  const windowLabel =
+    contextWindow === 1_000_000 ? "1M" : formatTokenDisplay(contextWindow);
   const tokenDisplay = tokenUsage
-    ? `${formatTokenDisplay(tokenUsage.total_tokens)}/128K`
+    ? `${formatTokenDisplay(tokenUsage.total_tokens)}/${windowLabel}`
     : null;
 
   // Detailed help items in two columns

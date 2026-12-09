@@ -104,6 +104,32 @@ describe("AgentExecutor", () => {
       expect(callbacks.onComplete).toHaveBeenCalledWith("Hello world");
     });
 
+    it("keeps a 150K-token MiniMax conversation in its one-million-token window", async () => {
+      const complete = vi.mocked(streamChatCompletion);
+      complete.mockClear();
+      complete.mockImplementation(async function* () {
+        yield {
+          completeMessage: { role: "assistant", content: "Done" },
+          isComplete: true,
+          finishReason: "stop",
+          tokenUsage: {
+            prompt_tokens: 150000,
+            completion_tokens: 12,
+            total_tokens: 150012,
+            contextWindow: 1000000,
+          },
+        };
+      });
+      const session = createSession();
+      const result = await executeAgent(
+        "Continue",
+        { cwd: "/test", getApprovalMode: () => "default", session },
+        {},
+      );
+      expect(result.success).toBe(true);
+      expect(complete).toHaveBeenCalledTimes(1);
+    });
+
     describe("Tool execution scenarios", () => {
       beforeEach(() => {
         const toolsByName = getToolsByName();
