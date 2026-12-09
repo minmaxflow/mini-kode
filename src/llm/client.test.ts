@@ -83,7 +83,7 @@ beforeEach(() => {
     async (input: RequestInfo | URL, init?: RequestInit) => {
       requests.push(new Request(input, init));
       return new Response(
-        'data: {"choices":[{"index":0,"delta":{"content":"Done"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+        'data: {"choices":[{"index":0,"delta":{"content":"Done"},"finish_reason":"stop"}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":150000,"completion_tokens":12,"total_tokens":150012}}\n\ndata: [DONE]\n\n',
         { headers: { "Content-Type": "text/event-stream" } },
       );
     },
@@ -111,13 +111,24 @@ async function expectRequest(
   expect(requests).toHaveLength(1);
   expect(requests[0].url).toBe(`${baseURL}/chat/completions`);
   expect(requests[0].method).toBe("POST");
+  const nativeLarge =
+    [
+      "https://api.minimax.io/v1",
+      "https://api.minimax.cn/v1",
+      "https://api.minimaxi.com/v1",
+    ].includes(baseURL) &&
+    ["MiniMax-M3", "MiniMax-M3.1-Flash", "MiniMax-M4"].includes(model);
   // Exact serialized body also guards against unsupported thinking/effort fields.
   expect(await requests[0].json()).toEqual({
     model,
     messages,
     stream: true,
+    ...(nativeLarge ? { stream_options: { include_usage: true } } : {}),
     tools,
   });
+  expect(responses.at(-1)?.tokenUsage?.contextWindow).toBe(
+    nativeLarge ? 1_000_000 : undefined,
+  );
   expect(responses.at(-1)?.completeMessage).toEqual({
     role: "assistant",
     content: "Done",
@@ -135,7 +146,7 @@ describe.each([
     await expectRequest("MiniMax-M3.1-Flash", baseURL);
   });
 
-  it.each(["MiniMax-M3", "MiniMax-M2.7", "custom-model"])(
+  it.each(["MiniMax-M4", "MiniMax-M3", "MiniMax-M2.7", "custom-model"])(
     "preserves the explicit %s override",
     async (model) => {
       vi.stubEnv("MINIMAX_MODEL", ` ${model} `);
@@ -144,7 +155,7 @@ describe.each([
     },
   );
 
-  it.each(["MiniMax-M3", "MiniMax-M2.7", "custom-model"])(
+  it.each(["MiniMax-M4", "MiniMax-M3", "MiniMax-M2.7", "custom-model"])(
     "preserves saved %s and inherits it for planning",
     async (model) => {
       savedConfig = { llm: { baseURL, model } };
@@ -290,6 +301,7 @@ it.each([false, true])(
       messages: history,
       tools,
       stream: true,
+      stream_options: { include_usage: true },
     });
   },
 );

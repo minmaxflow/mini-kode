@@ -43,6 +43,28 @@ const mockOnExecuteCommand = vi.fn();
 
 describe("PromptInput - Comprehensive Tests", () => {
   describe("Basic Input Functionality", () => {
+    it("shows the context size reported by the selected model", () => {
+      const { lastFrame } = render(
+        <PromptInput
+          onSubmit={vi.fn()}
+          onExit={mockOnExit}
+          cwd={process.cwd()}
+          onCycleApprovalMode={() => {}}
+          state={{
+            ...mockAppState,
+            tokenUsage: {
+              ...mockAppState.tokenUsage,
+              total_tokens: 150000,
+              contextWindow: 1000000,
+            },
+          }}
+          actions={mockAppActions}
+          onExecuteCommand={mockOnExecuteCommand}
+        />,
+      );
+      expect(lastFrame()).toContain("150K/1M");
+    });
+
     it("should render with placeholder initially", () => {
       const { lastFrame } = render(
         <PromptInput
